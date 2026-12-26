@@ -23,7 +23,7 @@ interface DateTimePickerProps {
     toYear?: number
 }
 
-export function DateTimePicker({ value, onChange, label, showTime = true, fromYear = 2015, toYear = new Date().getFullYear() }: DateTimePickerProps) {
+export function DateTimePicker({ value, onChange, label, showTime = true, fromYear = 2015, toYear = new Date().getFullYear() + 5 }: DateTimePickerProps) {
     // Parse date correctly to avoid timezone issues
     // When value is a string like "2026-01-22", JavaScript's new Date() interprets it as UTC midnight
     // which can shift the day backward in timezones behind UTC (e.g., Colombia UTC-5)
@@ -111,8 +111,8 @@ export function DateTimePicker({ value, onChange, label, showTime = true, fromYe
                             onSelect={handleDateSelect}
                             initialFocus
                             captionLayout="dropdown"
-                            fromYear={fromYear}
-                            toYear={toYear}
+                            startMonth={new Date(fromYear, 0)}
+                            endMonth={new Date(toYear, 11)}
                         />
                     </div>
                     {showTime && (

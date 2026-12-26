@@ -10,10 +10,21 @@ import {
     DialogFooter,
     DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus } from "lucide-react";
+import { AlertTriangle, Plus } from "lucide-react";
 import axiosClient from "@/lib/axios";
 import { toast } from "sonner";
 import { DateTimePicker } from "@/components/comercial/DateTimePicker";
@@ -37,6 +48,7 @@ interface NewOrderModalProps {
 export function NewOrderModal({ onOrderCreated }: NewOrderModalProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [showYearConfirm, setShowYearConfirm] = useState(false);
 
     // Form State
     const [formData, setFormData] = useState({
@@ -87,8 +99,26 @@ export function NewOrderModal({ onOrderCreated }: NewOrderModalProps) {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const currentYear = new Date().getFullYear();
+
+    const parseDateParts = (dateStr: string) => {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+        if (!match) return null;
+        return {
+            year: Number(match[1]),
+            month: Number(match[2]),
+            day: Number(match[3]),
+        };
+    };
+
+    const selectedDateParts = parseDateParts(formData.fecha_entrega);
+    const selectedYear = selectedDateParts?.year ?? null;
+    const isDifferentYear = selectedYear !== null && selectedYear !== currentYear;
+    const formattedSelectedDate = selectedDateParts
+        ? `${String(selectedDateParts.day).padStart(2, "0")}/${String(selectedDateParts.month).padStart(2, "0")}/${selectedDateParts.year}`
+        : formData.fecha_entrega;
+
+    const createOrder = async () => {
         setLoading(true);
 
         try {
@@ -102,6 +132,7 @@ export function NewOrderModal({ onOrderCreated }: NewOrderModalProps) {
             };
 
             await axiosClient.post('/comercial/api/pedidos/', payload);
+            setShowYearConfirm(false);
             setOpen(false);
             setFormData({
                 cliente: "",
@@ -122,8 +153,33 @@ export function NewOrderModal({ onOrderCreated }: NewOrderModalProps) {
         }
     };
 
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (isDifferentYear) {
+            setShowYearConfirm(true);
+            return;
+        }
+
+        await createOrder();
+    };
+
+    const handleConfirmDifferentYear = async () => {
+        setShowYearConfirm(false);
+        await createOrder();
+    };
+
+    const handleDialogOpenChange = (nextOpen: boolean) => {
+        if (!nextOpen && showYearConfirm) return;
+        setOpen(nextOpen);
+        if (!nextOpen) {
+            setShowYearConfirm(false);
+        }
+    };
+
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <>
+        <Dialog open={open} onOpenChange={handleDialogOpenChange}>
             <DialogTrigger asChild>
                 <Button className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-200">
                     <Plus className="mr-2 h-4 w-4" />
@@ -232,6 +288,18 @@ export function NewOrderModal({ onOrderCreated }: NewOrderModalProps) {
                         </div>
                     </div>
 
+                    {isDifferentYear && (
+                        <Alert variant="warning" className="bg-amber-50 border-amber-200 text-amber-900">
+                            <AlertTriangle className="h-4 w-4 text-amber-600" />
+                            <AlertTitle className="text-sm font-semibold">
+                                Fecha de entrega en otro año ({selectedYear})
+                            </AlertTitle>
+                            <AlertDescription className="text-xs">
+                                La fecha seleccionada ({formattedSelectedDate}) corresponde a un año diferente al actual ({currentYear}). Se pedirá confirmación antes de crear el pedido.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
                     <div className="space-y-2">
                         <Label htmlFor="observaciones">Observaciones</Label>
                         <textarea
@@ -255,5 +323,33 @@ export function NewOrderModal({ onOrderCreated }: NewOrderModalProps) {
                 </form>
             </DialogContent>
         </Dialog>
+
+        <AlertDialog open={showYearConfirm} onOpenChange={setShowYearConfirm}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="flex items-center gap-2 text-amber-700">
+                        <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+                        Confirmar pedido en otro año
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Estás creando un pedido con fecha de entrega{" "}
+                        <span className="font-semibold text-slate-900">{formattedSelectedDate}</span>{" "}
+                        (año <span className="font-semibold text-slate-900">{selectedYear}</span>),
+                        que es diferente al año actual ({currentYear}). ¿Deseas continuar?
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel disabled={loading}>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={handleConfirmDifferentYear}
+                        disabled={loading}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    >
+                        Sí, continuar
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+        </>
     );
 }
